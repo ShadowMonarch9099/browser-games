@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Homebrew Arcade: LinkedIn promo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Chakra+Petch:wght@600;700&display=swap">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:1080px;height:1350px}</style></head>
+<body><canvas id="c" width="1080" height="1350"></canvas>
+<script>
+// Every frame is a pure function of time: window.renderAt(t). 128 BPM; the timeline is in beats.
+'use strict';
+const W = 1080, H = 1350, B = 60 / 128, c = document.getElementById('c'), x = c.getContext('2d');
+const INK = '#121017', EDGE = '#07060a', TEXT = '#f3eee4', TOK = '#ffc531', HOT = '#ff5a4e', GO = '#48d597', BLUE = '#3d7bff';
+const T = { tab: 4, logo: 8, games: 12, wall: 44, no: 52, just: 58, end: 60 }, BEATS = 73;
+window.DURATION = BEATS * B;
+// slug, verb, beats on screen, first clip frame, horizontal crop focus for wide clips
+const SHOW = [
+  ['kitbash-rally', 'RACE.', 4, 0, .5], ['bonk-brawl', 'BRAWL.', 4, 20, .5], ['tide-pool-pop', 'MATCH.', 4, 10], ['beat-sprint', 'GROOVE.', 4, 0], ['color-gate-runner', 'SWITCH.', 4, 0],
+  ['jungle-getaway', 'RUN.', 2, 0], ['puck-scuffle', 'SCORE.', 2, 75], ['flick-parlour', 'FLICK.', 2, 26], ['caboose-loop', 'GROW.', 2, 0], ['courier-sprint', 'DODGE.', 2, 10], ['sky-stack', 'STACK.', 2, 40],
+];
+{ let a = T.games; for (const s of SHOW) { s.at = a; a += s[2]; } }
+
+// ---------- maths ----------
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k, seg = (t, a, b) => clamp((t - a) / (b - a));
+const outE = (k) => (k >= 1 ? 1 : 1 - 2 ** (-10 * k)), inC = (k) => k * k * k, io = (k) => (k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
+const outB = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+const hash = (i, s = 0) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+// ---------- assets ----------
+let games = [], by = {}, thumbs = {};
+const cache = new Map();
+async function clip(slug, f) {
+  const max = window.CLIPS[slug] - 1, n = String(clamp(Math.floor(f), 0, max)).padStart(5, '0'), k = slug + n;
+  if (!cache.has(k)) {
+    if (cache.size > 40) { const o = cache.keys().next().value; cache.get(o).close(); cache.delete(o); }
+    const r = await fetch(`/assets/clips/${slug}/${n}.jpg`); if (!r.ok) throw new Error('missing clip frame ' + k);
+    cache.set(k, await createImageBitmap(await r.blob()));
+  }
+  return cache.get(k);
+}
+window.ready = (async () => {
+  await Promise.all([document.fonts.load('96px Bungee'), document.fonts.load('700 30px "Chakra Petch"'), document.fonts.load('600 30px "Chakra Petch"')]);
+  window.fontsOk = document.fonts.check('96px Bungee') && document.fonts.check('700 30px "Chakra Petch"');
+  window.CLIPS = await (await fetch('/clips.json')).json();
+  games = (await (await fetch('/assets/games.json')).json()).games; games.forEach((g) => { by[g.slug] = g; });
+  await Promise.all(games.map(async (g) => { thumbs[g.slug] = await createImageBitmap(await (await fetch(`/assets/thumbs/${g.slug}.png`)).blob()); }));
+})();
+
+// ---------- drawing ----------
+const rect = (X, Y, w, h, col) => { x.fillStyle = col; x.fillRect(X, Y, w, h); };
+function cover(im, X, Y, w, h, z = 1, fx = .5, fy = .5) {
+  const s = Math.max(w / im.width, h / im.height) * z, sw = w / s, sh = h / s;
+  x.drawImage(im, (im.width - sw) * fx, (im.height - sh) * fy, sw, sh, X, Y, w, h);
+}
+const DISP = (s) => `${s}px Bungee`, UI = (s, w = 700) => `${w} ${s}px "Chakra Petch"`;
+function fit(str, w, max) { x.font = DISP(100); return Math.min(max, 100 * w / x.measureText(str).width); }
+function hard(str, X, Y, col, d, sh = EDGE) { for (let i = d; i > 0; i -= 2) { x.fillStyle = sh; x.fillText(str, X + i, Y + i); } x.fillStyle = col; x.fillText(str, X, Y); }
+// a word whose letters drop in one after another; t and gap in beats
+function slam(str, cx, Y, size, t, col = TEXT, d = 14, sh = EDGE, gap = .07) {
+  x.font = DISP(size); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  let X = cx - x.measureText(str).width / 2;
+  const L = [...str].map((ch, i) => { const o = { ch, X, w: x.measureText(ch).width, k: seg(t, i * gap, i * gap + .42) }; X += o.w; return o; });
+  for (const o of L) { if (o.k <= 0) continue;
+    const e = outB(o.k), s = lerp(1.9, 1, e); x.save(); x.globalAlpha *= clamp(o.k * 5); x.translate(o.X + o.w / 2, Y - size * .36); x.scale(s, s); x.rotate((1 - e) * .22);
+    x.font = DISP(size); hard(o.ch, -o.w / 2, size * .36, col, d, sh); x.restore(); }
+}
+function chip(str, X, Y, size, bg, fg, o = {}) {
+  x.save(); x.font = o.disp ? DISP(size) : UI(size); const w = x.measureText(str).width + size * 1.1, h = size * 1.62;
+  x.translate(X + (o.center ? 0 : w / 2), Y); x.rotate(o.r || 0); x.scale(o.s ?? 1, o.s ?? 1);
+  if (o.sh !== 0) rect(-w / 2 + 7, -h / 2 + 7, w, h, EDGE);
+  rect(-w / 2, -h / 2, w, h, bg); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(str, 0, size * .05); x.restore(); return w;
+}
+function coin(X, Y, r, flip = 1) {
+  const k = r / 18; x.save(); x.translate(X, Y); x.scale(k, k);
+  x.beginPath(); x.ellipse(1.6 * (1 - Math.abs(flip)) + 1.4, 1.4, 17 * Math.max(.09, Math.abs(flip)), 17, 0, 0, 7); x.fillStyle = EDGE; x.fill();
+  x.scale(Math.max(.06, Math.abs(flip)), 1);
+  x.beginPath(); x.arc(0, 0, 15.5, 0, 7); x.fillStyle = TOK; x.fill(); x.lineWidth = 3; x.strokeStyle = EDGE; x.stroke();
+  x.beginPath(); x.arc(0, 0, 10, 0, 7); x.lineWidth = 2; x.strokeStyle = 'rgba(42,29,0,.35)'; x.stroke();
+  if (flip > 0) { x.fillStyle = '#2a1d00'; x.beginPath(); x.moveTo(-3, -5.5); x.lineTo(-3, 5.5); x.lineTo(5.5, 0); x.fill(); }
+  x.restore();
+}
+// square confetti from a point; k = seconds since the hit
+function burst(X, Y, k, n, pow, cols, s = 0) {
+  if (k < 0 || k > .9) return;
+  for (let i = 0; i < n; i++) { const a = hash(i, s) * 6.283, v = pow * (.35 + hash(i, s + 1)), z = (10 + hash(i, s + 2) * 26) * (1 - k / .9), q = 1 - Math.exp(-4 * k);
+    rect(X + Math.cos(a) * v * q - z / 2, Y + Math.sin(a) * v * q + 700 * k * k - z / 2, z, z, cols[i % cols.length]); }
+}
+const dots = (col, t) => { x.fillStyle = col; const o = (t * 14) % 54; for (let Y = -54 + o; Y < H; Y += 54) for (let X = 27; X < W; X += 54) x.fillRect(X, Y, 6, 6); };
+const rays = (cx, cy, col, a) => { x.fillStyle = col; for (let i = 0; i < 12; i++) { const p = a + i * Math.PI / 6; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(p) * 1800, cy + Math.sin(p) * 1800); x.lineTo(cx + Math.cos(p + .26) * 1800, cy + Math.sin(p + .26) * 1800); x.fill(); } };
+const shake = (dt, amp) => { if (dt >= 0 && dt < .35) { const k = (1 - dt / .35) ** 2 * amp; x.translate(Math.sin(dt * 95) * k, Math.cos(dt * 78) * k); } };
+
+// ---------- scenes (b = beat) ----------
+async function hook(b, t) {
+  rect(0, 0, W, H, TOK); rays(W / 2, 640, 'rgba(255,255,255,.17)', t * .22);
+  x.save(); shake((b % 2) * B, b < 4 ? 9 : 0);
+  // "31": live games playing inside the numerals. Whole on the first frame, so it works as the thumbnail.
+  const set = [['kitbash-rally', 'bonk-brawl'], ['beat-sprint', 'tide-pool-pop']][Math.floor(b / 2) % 2], pop = 1 + .035 * (1 - outE((b % 1))), size = 765;
+  const off = document.createElement('canvas'); off.width = W; off.height = 760; const o = off.getContext('2d');
+  o.font = DISP(size); o.textBaseline = 'alphabetic'; const w3 = o.measureText('3').width, w1 = o.measureText('1').width, X0 = (W - w3 - w1) / 2;
+  o.fillText('31', X0, 660); o.globalCompositeOperation = 'source-in';
+  const ims = [await clip(set[0], 30 + t * 60 % 90), await clip(set[1], 40 + t * 60 % 90)], keep = x, dr = (im, X, w) => { const s = Math.max(w / im.width, 640 / im.height), sw = w / s, sh = 640 / s; o.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, X, 48, w, 640); };
+  // one layer so source-in keeps both halves
+  const L = document.createElement('canvas'); L.width = W; L.height = 760; const l = L.getContext('2d'); const real = o.drawImage.bind(o); o.drawImage = l.drawImage.bind(l); dr(ims[0], X0, w3); dr(ims[1], X0 + w3, w1 + 10); real(L, 0, 0);
+  x.translate(W / 2, 520); x.scale(pop, pop); x.translate(-W / 2, -520);
+  x.font = DISP(size); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+  for (let i = 26; i >= 0; i -= 2) { x.fillStyle = x.strokeStyle = EDGE; x.lineWidth = 22; x.strokeText('31', X0 + i, 820 + i); }
+  x.fillStyle = EDGE; x.fillText('31', X0, 820); x.drawImage(off, 0, 160); x.restore();
+  x.font = DISP(218); x.textAlign = 'center'; x.fillStyle = EDGE; x.save(); shake((b % 2) * B, 6); x.fillText('GAMES.', W / 2, 1100); x.restore();
+}
+const WIN = { x: 70, y: 400, w: 940, h: 800 };
+async function tab(b, t) {
+  const u = b - T.tab, zoom = inC(seg(u, 3.05, 4)), fav = { x: WIN.x + 62, y: WIN.y + 46 };
+  rect(0, 0, W, H, TOK); rays(W / 2, 640, 'rgba(255,255,255,.17)', t * .22);
+  x.save(); const z = lerp(1, 34, zoom); x.translate(lerp(fav.x, W / 2, clamp(zoom * 3)), lerp(fav.y, 560, clamp(zoom * 3))); x.scale(z, z); x.translate(-fav.x, -fav.y);
+  slam('ONE TAB.', W / 2, 290, fit('ONE TAB.', 950, 400), u, EDGE, 0);
+  const k = outB(seg(u, .1, .7)); x.translate(0, (1 - k) * 1100); x.translate(W / 2, 800); x.rotate(-.02 + .012 * Math.sin(t * 2)); x.translate(-W / 2, -800);
+  rect(WIN.x + 22, WIN.y + 22, WIN.w, WIN.h, EDGE); rect(WIN.x, WIN.y, WIN.w, WIN.h, INK);
+  rect(WIN.x + 18, WIN.y + 14, 430, 70, '#322d3d'); x.fillStyle = TEXT; x.font = UI(30); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('Homebrew Arcade', WIN.x + 100, WIN.y + 49);
+  x.strokeStyle = '#9c95a8'; x.lineWidth = 4; x.beginPath(); x.moveTo(WIN.x + 405, WIN.y + 38); x.lineTo(WIN.x + 425, WIN.y + 58); x.moveTo(WIN.x + 425, WIN.y + 38); x.lineTo(WIN.x + 405, WIN.y + 58); x.stroke();
+  rect(WIN.x, WIN.y + 84, WIN.w, 82, '#322d3d'); rect(WIN.x + 24, WIN.y + 98, WIN.w - 48, 54, EDGE);
+  const url = 'homebrewarcade.vercel.app', n = Math.floor(clamp((u - .55) / 1.1) * url.length); x.fillStyle = TOK; x.font = UI(32); x.fillText(url.slice(0, n) + (n < url.length ? '|' : ''), WIN.x + 48, WIN.y + 127);
+  const four = ['caboose-loop', 'puck-scuffle', 'jungle-getaway', 'sky-stack'], cw = (WIN.w - 60) / 2, ch = (WIN.h - 166 - 60) / 2;
+  for (let i = 0; i < 4; i++) { const im = await clip(four[i], 20 + u * B * 60), q = outB(seg(u, .5 + i * .25, 1 + i * .25)), X = WIN.x + 20 + (i % 2) * (cw + 20), Y = WIN.y + 186 + (i >> 1) * (ch + 20); if (q <= 0) continue;
+    x.save(); x.translate(X + cw / 2, Y + ch / 2); x.scale(q, q); cover(im, -cw / 2, -ch / 2, cw, ch, 1, .5, .55); x.restore(); }
+  coin(fav.x, fav.y + 3, 23); x.restore();
+}
+function logo(b, t) {
+  const u = b - T.logo; rect(0, 0, W, H, INK); dots('rgba(255,255,255,.07)', t); rays(W / 2, 480, 'rgba(255,197,49,.07)', t * .4);
+  x.save(); shake(u * B, 26); const spin = Math.cos(io(seg(u, .5, 2.4)) * Math.PI * 4), s = lerp(780, 235, outE(seg(u, 0, .9)));
+  x.strokeStyle = TOK; x.lineWidth = 40 * (1 - seg(u, 0, 1.4)); if (u < 1.4) { x.beginPath(); x.arc(W / 2, 470, 240 + 900 * outE(seg(u, 0, 1.4)), 0, 7); x.stroke(); }
+  coin(W / 2, 470 - Math.sin(seg(u, .5, 2.4) * Math.PI) * 60, s, spin);
+  slam('HOMEBREW', W / 2, 920, fit('HOMEBREW', 960, 300), u - .55, TEXT, 14); slam('ARCADE', W / 2, 1135, fit('ARCADE', 960, 250), u - 1, TOK, 16);
+  burst(W / 2, 470, u * B, 46, 900, [TOK, HOT, GO, BLUE, TEXT], 3); x.restore();
+}
+async function play(i, b, t) {
+  const s = SHOW[i], g = by[s[0]], u = b - s.at, long = s[2] === 4, sec = u * B, col = g.accent;
+  const im = await clip(s[0], s[3] + sec * 60), punch = 1.03 + .13 * (1 - outE(seg(sec, 0, .5))) + .025 * u / s[2] + .02 * (1 - outE(b % 1));
+  x.save(); shake(sec, long ? 16 : 11); rect(-50, -50, W + 100, H + 100, EDGE); cover(im, -24, -24 - LIFT, W + 48, H + 48, punch, s[4] ?? .5, .5); x.restore();
+  const gr = x.createLinearGradient(0, 860, 0, H); gr.addColorStop(0, 'rgba(7,6,10,0)'); gr.addColorStop(.74, 'rgba(7,6,10,1)'); gr.addColorStop(1, 'rgba(7,6,10,1)'); x.fillStyle = gr; x.fillRect(0, 860, W, 490);
+  // verb, name, players
+  const size = fit(s[1], 960, 290), Y = 1282; x.save(); shake(sec, 8);
+  slam(s[1], W / 2, Y, size, u * (long ? 1 : 1.35) + .18, TEXT, 16, EDGE);
+  const nk = outB(seg(u, .12, .5)), ny = Y - size * .72 - 62; x.globalAlpha = clamp(nk * 3);
+  const multi = +String(g.players).split('-').pop() > 1, name = g.title.toUpperCase();
+  x.font = UI(38); const w1 = x.measureText(name).width + 42, tag = `${g.players.replace('-', '–')} PLAYERS`, w2 = multi ? x.measureText(tag).width + 42 + 16 : 0, X0 = (W - w1 - w2) / 2 - 500 * (1 - nk);
+  const lum = (h) => { const v = parseInt(h.slice(1), 16); return (.3 * (v >> 16) + .59 * (v >> 8 & 255) + .11 * (v & 255)); };
+  chip(name, X0, ny, 38, col, lum(col) > 135 ? EDGE : '#fff'); if (multi) chip(tag, X0 + w1 + 16, ny, 38, TEXT, EDGE); x.restore();
+}
+// how one game replaces the last: q runs 0..1 across the cut
+async function games_(b, t) {
+  const i = SHOW.findLastIndex((s) => b >= s.at), s = SHOW[i], q = seg((b - s.at) * B, 0, .24), prev = i ? (() => play(i - 1, b, t)) : (() => logo(Math.min(b, T.games - .001), t));
+  if (q >= 1) return play(i, b, t);
+  await prev(); const e = outE(q), kind = i ? i % 4 : 0, col = by[s[0]].accent;
+  x.save(); x.beginPath();
+  if (kind === 0) x.arc(W / 2, i ? 675 : 470, 60 + 1100 * e, 0, 7);
+  else if (kind === 1) { const X = lerp(W + 400, -400, e); x.moveTo(X, 0); x.lineTo(W + 900, 0); x.lineTo(W + 900, H); x.lineTo(X - 300, H); }
+  else if (kind === 2) for (let k = 0; k < 6; k++) { const h = H * clamp(e * 1.4 - k * .07); x.rect(k * W / 6, k % 2 ? H - h : 0, W / 6 + 1, h); }
+  else { const h = H / 2 * e; x.rect(0, H / 2 - h, W, 2 * h); }
+  x.save(); x.clip(); await play(i, b, t); x.restore();
+  x.strokeStyle = col; x.lineWidth = 46 * (1 - q); x.stroke(); x.restore();
+}
+async function wall(b, t) {
+  const u = b - T.wall, tw = 250, th = 141, gp = 14, ox = (W - 4 * tw - 3 * gp) / 2, oy = (H - 8 * th - 7 * gp) / 2, order = games.map((g) => g.slug).filter((s) => s !== 'sky-stack'); order.splice(13, 0, 'sky-stack');
+  rect(0, 0, W, H, INK); dots('rgba(255,255,255,.06)', t);
+  const pos = (i) => [ox + (i % 4) * (tw + gp), oy + Math.floor(i / 4) * (th + gp)], [hx, hy] = pos(13), z = Math.exp(lerp(Math.log(9.6), 0, io(seg(u, 0, 1.9))));
+  const k0 = (z - 1) / 8.6, zx = hx + tw / 2, zy = hy + th / 2;
+  x.save(); x.translate(lerp(W / 2, W / 2, k0), H / 2); x.scale(z, z); x.translate(-lerp(W / 2, zx, clamp(k0 * 6)), -lerp(H / 2, zy, clamp(k0 * 6)));
+  const together = outE(seg(u, 4, 4.5));
+  for (let i = 0; i < 32; i++) {
+    const [X, Y] = pos(i), sl = order[i], g = by[sl], multi = g && +String(g.players).split('-').pop() > 1, d = Math.hypot((i % 4) - 1, Math.floor(i / 4) - 3), kk = sl === 'sky-stack' ? 1 : outB(seg(u, .25 + d * .16, .75 + d * .16)); if (kk <= 0) continue;
+    const beat = 1 - outE(b % 1), hop = multi ? together * beat * .09 : 0, wave = u < 4 ? .06 * Math.max(0, Math.sin(u * 3.14 - d * .8)) : 0;
+    x.save(); x.globalAlpha = multi ? 1 : lerp(1, .13, together); x.translate(X + tw / 2, Y + th / 2); x.scale(kk * (1 + hop + wave), kk * (1 + hop + wave));
+    if (!g) { x.globalAlpha = lerp(1, .13, together); coin(0, 0, 62, Math.cos(t * 3)); x.restore(); continue; }
+    rect(-tw / 2 + 6, -th / 2 + 6, tw, th, EDGE); if (multi && together > 0) rect(-tw / 2 - 6 * together, -th / 2 - 6 * together, tw + 12 * together, th + 12 * together, TOK);
+    cover(thumbs[sl], -tw / 2, -th / 2, tw, th);
+    if (sl === 'sky-stack' && u < 1.5) { x.globalAlpha = 1 - seg(u, .7, 1.5); cover(await clip(sl, 96 + u * B * 60), -tw / 2, -th / 2, tw, th); }
+    x.restore();
+  }
+  x.restore();
+  const band = async (t0, t1, bg, fg, a, bb) => { const k = outB(seg(u, t0, t0 + .5)), o = t1 ? inC(seg(u, t1 - .25, t1)) : 0; if (k <= 0 || o >= 1) return;
+    x.save(); x.translate(W / 2 + (1 - clamp(k)) * -1300 + o * 1300, H / 2); shake((u - t0) * B, 10); x.rotate(-.055); rect(-800, -148, 1600, 324, EDGE); rect(-800, -164, 1600, 316, bg);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = fg; x.font = DISP(fit(a, 1000, 190)); x.fillText(a, 0, 14); x.font = DISP(fit(bb, 960, 92)); x.fillText(bb, 0, 116); x.restore(); };
+  await band(1.75, 4.1, TOK, EDGE, `${games.length} GAMES`, 'AND COUNTING');
+  await band(4, 0, HOT, '#fff', `${games.filter((g) => +String(g.players).split('-').pop() > 1).length} TO PLAY`, 'WITH FRIENDS');
+}
+const LIFT = 120;
+const NO = [['ADS', HOT], ['ACCOUNTS', BLUE], ['DOWNLOADS', '#12a36c']];
+function no(b, t) {
+  const v = b - T.no, i = clamp(Math.floor(v / 2), 0, 2), u = v - i * 2, [w, col] = NO[i];
+  rect(0, 0, W, H, i ? NO[i - 1][1] : INK); const e = outE(seg(u, 0, .45)); if (i % 2) rect(0, 0, W * e, H, col); else rect(0, H - H * e, W, H * e, col);
+  rays(W / 2, 700, 'rgba(255,255,255,.06)', t * .3);
+  x.save(); shake(u * B, 14); slam('NO', W / 2, 610, 400, u + .15, '#fff', 20);
+  const size = fit(w, 960, 330), Y = 690 + size * .74, cut = seg(u, .95, 1.1), fall = seg(u, 1.05, 2.1);
+  // the word is sliced in two and the halves slide apart
+  if (cut < 1) slam(w, W / 2, Y, size, u - .1, EDGE, 0, EDGE, .04);
+  else for (const s of [-1, 1]) { x.save(); x.beginPath(); const m = Y - size * .36; x.moveTo(-200, m + 60); x.lineTo(W + 200, m - 60); x.lineTo(W + 200, m + s * 700); x.lineTo(-200, m + s * 700); x.save();
+    x.translate(s * 46 * outE(fall), s * (18 * outE(fall)) + (s > 0 ? 500 : 260) * fall * fall * (s > 0 ? 1 : 0)); x.rotate(s * .05 * fall); x.beginPath(); x.moveTo(-200, m + 60); x.lineTo(W + 200, m - 60); x.lineTo(W + 200, m + s * 700); x.lineTo(-200, m + s * 700); x.clip();
+    x.font = DISP(size); x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = EDGE; x.fillText(w, W / 2, Y); x.restore(); x.restore(); }
+  if (cut > 0 && u < 1.5) { const m = Y - size * .36; x.strokeStyle = '#fff'; x.lineWidth = 26 * (1 - seg(u, 1.05, 1.5)); x.beginPath(); x.moveTo(-50, m + 55); x.lineTo(lerp(-50, W + 50, cut), lerp(m + 55, m - 55, cut)); x.stroke(); }
+  x.restore();
+}
+function just(b, t) {
+  const u = b - T.just; rect(0, 0, W, H, TOK); rays(W / 2, 700, 'rgba(255,255,255,.2)', t * .5); x.save(); shake(u * B, 24);
+  slam('JUST', W / 2, 640, fit('JUST', 900, 420), u + .2, EDGE, 0); slam('PLAY.', W / 2, 1000, fit('PLAY.', 960, 420), u - .35, EDGE, 0); burst(W / 2, 700, u * B, 40, 1000, [HOT, BLUE, GO, '#fff', EDGE], 9); x.restore();
+}
+function end(b, t) {
+  const u = b - T.end, sec = u * B; rect(0, 0, W, H, INK);
+  // slanted shelf of every game, drifting
+  x.save(); x.translate(W / 2, H / 2); x.rotate(-.16); x.globalAlpha = .55 * outE(seg(u, 0, 1.5)); const tw = 330, th = 186;
+  for (let r = 0; r < 9; r++) for (let k = 0; k < 6; k++) { const d = r % 2 ? 1 : -1, span = 6 * (tw + 18), X = (((k * (tw + 18) + d * t * 42 + r * 130) % span) + span) % span - span / 2 - 60; cover(thumbs[games[(r * 6 + k * 5 + r) % games.length].slug], X, (r - 4.5) * (th + 18), tw, th); }
+  x.restore(); const gr = x.createRadialGradient(W / 2, 640, 120, W / 2, 640, 860); gr.addColorStop(0, 'rgba(18,16,23,.96)'); gr.addColorStop(.55, 'rgba(18,16,23,.8)'); gr.addColorStop(1, 'rgba(18,16,23,.25)'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  x.save(); shake(sec, 24); const flip = Math.cos(io(seg(u, .3, 2)) * Math.PI * 2 + io(seg(u, 7, 8.6)) * Math.PI * 2);
+  coin(W / 2, 330, lerp(900, 165, outE(seg(u, 0, .9))), flip);
+  slam('HOMEBREW', W / 2, 660, fit('HOMEBREW', 960, 300), u - .2, TEXT, 14); slam('ARCADE', W / 2, 860, fit('ARCADE', 960, 240), u - .6, TOK, 16);
+  const k = outB(seg(u, 2, 2.6)), pulse = 1 + .025 * (1 - outE(b % 1)) * (u > 3 ? 1 : 0); if (k > 0) chip('homebrewarcade.vercel.app', W / 2, 1010, 58, TOK, '#2a1d00', { center: 1, s: k * pulse });
+  const q = outE(seg(u, 3.4, 4.1)); x.globalAlpha = q; x.fillStyle = TEXT; x.font = UI(46); x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('Which one are you playing first?', W / 2, 1165 + 30 * (1 - q));
+  x.globalAlpha = 1; burst(W / 2, 330, sec, 46, 1000, [TOK, HOT, GO, BLUE, TEXT], 5); x.restore();
+}
+window.renderAt = async (t) => {
+  const b = t / B + 1e-6; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
+  if (b < T.tab) await hook(b, t); else if (b < T.logo) await tab(b, t); else if (b < T.games) logo(b, t); else if (b < T.wall) await games_(b, t);
+  else if (b < T.no) await wall(b, t); else if (b < T.just) no(b, t); else if (b < T.end) just(b, t); else end(b, t);
+};
+</script></body></html>
