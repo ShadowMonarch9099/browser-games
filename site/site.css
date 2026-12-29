@@ -101,8 +101,6 @@ kbd {
 .specs li { display: flex; align-items: center; gap: 6px; }
 .specs svg { width: 18px; height: 18px; }
 .actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.by { color: var(--muted); font-size: .9rem; }
-.by b { color: var(--text); font-weight: 600; }
 
 /* the one big button */
 .btn-play {
@@ -266,7 +264,6 @@ body.player { height: 100dvh; display: flex; flex-direction: column; overflow: h
   background: var(--panel); border-bottom: 3px solid var(--edge);
 }
 .bar .title { font: 1rem/1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 2px; }
-.bar .by { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar .spacer { flex: 1; }
 .icon-btn {
   display: inline-flex; align-items: center; gap: 7px; flex: none; height: 36px;
@@ -298,4 +295,4 @@ body.player .empty { margin: 32px; }
   .float-back:hover { opacity: 1; }
   .float-back svg { width: 18px; height: 18px; }
 }
-@media (max-width: 520px) { .bar .by, .bar .label { display: none; } }
+@media (max-width: 520px) { .bar .label { display: none; } }

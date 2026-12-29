@@ -58,7 +58,6 @@ function validate(slug, dir) {
     slug,
     title: m.title,
     description: m.description,
-    authors: m.authors || [],
     tags: (m.tags || []).map((t) => t.toLowerCase()),
     controls: m.controls || [],
     orientation: m.orientation || 'any',

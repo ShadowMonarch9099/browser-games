@@ -145,7 +145,6 @@ publishing. They're short.
 {
   "title": "Space Race",
   "description": "Dodge asteroids and race to the moon. How far can you get before your fuel runs out?",
-  "authors": ["Your Name"],
   "thumbnail": "thumbnail.png",
   "tags": ["arcade", "action"],
   "controls": ["keyboard", "touch"],
@@ -159,7 +158,6 @@ publishing. They're short.
 | --- | --- | --- | --- |
 | `title` | **Yes** | The game's name on the card and the player page. | Any text |
 | `description` | **Yes** | Shown on the card, cut off after 2 lines. Make people want to click it. | Any text |
-| `authors` | No | Shown as "by …" on the player page and searchable. | A list: `["Ana", "Ben"]` |
 | `thumbnail` | No | Cover image on the card, relative to your folder. If you leave it out, a cover is generated from your title's initials and `accent` colour. | A file in your folder, e.g. `"thumbnail.png"` or `"art/cover.jpg"` |
 | `tags` | No | Small labels on the card. Every tag used by any game becomes a filter button on the homepage. Keep them short and reuse existing tags where they fit. | A list: `["puzzle", "multiplayer"]` |
 | `controls` | No | Shown as icons on the card so players know what they need. | Any of `"keyboard"`, `"mouse"`, `"gamepad"`, `"touch"` |

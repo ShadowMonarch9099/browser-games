@@ -51,7 +51,7 @@
 
     <footer>
       <div class="wrap">
-        <span id="credits">Made by friends, for fun.</span>
+        <span>Made by friends, for fun.</span>
         <span>Made a game? <a href="https://github.com/ShadowMonarch9099/browser-games/blob/main/ADDING_GAMES.md">Put it on the shelf</a></span>
       </div>
     </footer>
@@ -87,7 +87,6 @@
       const together = (g) => maxPlayers(g) > 1;
       const PEOPLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c2.6.3 4.5 2.6 4.5 5.8"/></svg>';
       const playersLabel = (g) => `${String(g.players).replace('-', '–')} players`;
-      const names = (list) => list.length < 3 ? list.join(' & ') : `${list.slice(0, -1).join(', ')} & ${list.at(-1)}`;
 
       function renderFeature() {
         const g = games[0]; // newest game
@@ -104,7 +103,6 @@
               <ul class="specs">${together(g) ? `<li>${PEOPLE}${playersLabel(g)}</li>` : ''}${g.controls.filter((c) => ICONS[c]).map((c) => `<li>${svg(c)}${LABELS[c]}</li>`).join('')}</ul>
               <div class="actions">
                 <a class="btn-play" href="${playUrl(g)}" data-nav>${PLAY}Play</a>
-                ${g.authors.length ? `<span class="by">by <b>${escapeHtml(names(g.authors))}</b></span>` : ''}
               </div>
             </div>
           </div>`;
@@ -129,7 +127,7 @@
         const q = search.value.trim().toLowerCase();
         const shown = games.filter((g) =>
           (activeTag === 'all' || (activeTag === TOGETHER ? together(g) : g.tags.includes(activeTag))) &&
-          (!q || [g.title, g.description, ...g.tags, ...g.authors].join(' ').toLowerCase().includes(q)));
+          (!q || [g.title, g.description, ...g.tags].join(' ').toLowerCase().includes(q)));
         $('count').textContent = String(shown.length).padStart(2, '0');
         grid.innerHTML = shown.length
           ? shown.map(tile).join('')
@@ -163,8 +161,6 @@
         if (data.errors && data.errors.length) {
           $('notice').innerHTML = `<div class="notice"><strong>Some games were skipped</strong> (you only see this locally):<ul>${data.errors.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul></div>`;
         }
-        const authors = [...new Set(games.flatMap((g) => g.authors))];
-        if (authors.length) $('credits').textContent = `Made for fun by ${names(authors)}.`;
         renderFeature();
         renderTabs();
         renderGrid();
